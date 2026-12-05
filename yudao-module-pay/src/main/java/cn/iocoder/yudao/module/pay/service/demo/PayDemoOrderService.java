@@ -23,6 +23,8 @@ public interface PayDemoOrderService {
      */
     Long createDemoOrder(Long userId, @Valid PayDemoOrderCreateReqVO createReqVO);
 
+    Long createDemoOrder(Long userId, Integer userType, @Valid PayDemoOrderCreateReqVO createReqVO);
+
     /**
      * 获得示例订单
      *
@@ -38,6 +40,8 @@ public interface PayDemoOrderService {
      * @return 示例订单分页
      */
     PageResult<PayDemoOrderDO> getDemoOrderPage(PageParam pageReqVO);
+
+    PageResult<PayDemoOrderDO> getDemoOrderPage(PageParam pageReqVO, Long userId, Integer userType);
 
     /**
      * 更新示例订单为已支付

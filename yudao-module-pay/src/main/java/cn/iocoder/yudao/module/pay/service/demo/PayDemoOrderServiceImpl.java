@@ -20,6 +20,7 @@ import cn.iocoder.yudao.module.pay.enums.refund.PayRefundStatusEnum;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
@@ -76,14 +77,21 @@ public class PayDemoOrderServiceImpl implements PayDemoOrderService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Long createDemoOrder(Long userId, PayDemoOrderCreateReqVO createReqVO) {
+        return createDemoOrder(userId, UserTypeEnum.ADMIN.getValue(), createReqVO);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long createDemoOrder(Long userId, Integer userType, PayDemoOrderCreateReqVO createReqVO) {
         // 1.1 获得商品
         Object[] spu = spuNames.get(createReqVO.getSpuId());
         Assert.notNull(spu, "商品({}) 不存在", createReqVO.getSpuId());
         String spuName = (String) spu[0];
         Integer price = (Integer) spu[1];
         // 1.2 插入 demo 订单
-        PayDemoOrderDO demoOrder = new PayDemoOrderDO().setUserId(userId)
+        PayDemoOrderDO demoOrder = new PayDemoOrderDO().setUserId(userId).setUserType(userType)
                 .setSpuId(createReqVO.getSpuId()).setSpuName(spuName)
                 .setPrice(price).setPayStatus(false).setRefundPrice(0);
         payDemoOrderMapper.insert(demoOrder);
@@ -91,7 +99,7 @@ public class PayDemoOrderServiceImpl implements PayDemoOrderService {
         // 2.1 创建支付单
         Long payOrderId = payOrderApi.createOrder(new PayOrderCreateReqDTO()
                 .setAppKey(PAY_APP_KEY).setUserIp(getClientIP()) // 支付应用
-                .setUserId(userId).setUserType(UserTypeEnum.ADMIN.getValue()) // 用户信息
+                .setUserId(userId).setUserType(userType) // 用户信息
                 .setMerchantOrderId(demoOrder.getId().toString()) // 业务的订单编号
                 .setSubject(spuName).setBody("").setPrice(price) // 价格信息
                 .setExpireTime(addTime(Duration.ofHours(2L)))); // 支付的过期时间
@@ -109,6 +117,11 @@ public class PayDemoOrderServiceImpl implements PayDemoOrderService {
     @Override
     public PageResult<PayDemoOrderDO> getDemoOrderPage(PageParam pageReqVO) {
         return payDemoOrderMapper.selectPage(pageReqVO);
+    }
+
+    @Override
+    public PageResult<PayDemoOrderDO> getDemoOrderPage(PageParam pageReqVO, Long userId, Integer userType) {
+        return payDemoOrderMapper.selectPage(pageReqVO, userId, userType);
     }
 
     @Override
@@ -185,6 +198,7 @@ public class PayDemoOrderServiceImpl implements PayDemoOrderService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void refundDemoOrder(Long id, String userIp) {
         // 1. 校验订单是否可以退款
         PayDemoOrderDO order = validateDemoOrderCanRefund(id);
@@ -195,8 +209,8 @@ public class PayDemoOrderServiceImpl implements PayDemoOrderService {
         String refundId = order.getId() + "-refund";
         // 2.2 创建退款单
         Long payRefundId = payRefundApi.createRefund(new PayRefundCreateReqDTO()
-                .setAppKey(PAY_APP_KEY).setUserIp(getClientIP()) // 支付应用
-                .setUserId(order.getUserId()).setUserType(UserTypeEnum.ADMIN.getValue()) // 用户信息
+                .setAppKey(PAY_APP_KEY).setUserIp(userIp) // 支付应用
+                .setUserId(order.getUserId()).setUserType(order.getUserType()) // 用户信息
                 .setMerchantOrderId(String.valueOf(order.getId())) // 支付单号
                 .setMerchantRefundId(refundId)
                 .setReason("想退钱").setPrice(order.getPrice()));// 价格信息

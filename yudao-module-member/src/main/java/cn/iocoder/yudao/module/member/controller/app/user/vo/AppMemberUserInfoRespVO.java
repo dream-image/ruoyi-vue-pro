@@ -37,34 +37,4 @@ public class AppMemberUserInfoRespVO {
     @Schema(description = "生日，毫秒时间戳", example = "1786032000000")
     private LocalDateTime birthday;
 
-    @Schema(description = "积分", requiredMode = Schema.RequiredMode.REQUIRED, example = "10")
-    private Integer point;
-
-    @Schema(description = "经验值", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
-    private Integer experience;
-
-    @Schema(description = "用户等级")
-    private Level level;
-
-    @Schema(description = "是否成为推广员", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
-    private Boolean brokerageEnabled;
-
-    @Schema(description = "用户 App - 会员等级")
-    @Data
-    public static class Level {
-
-        @Schema(description = "等级编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
-        private Long id;
-
-        @Schema(description = "等级名称", requiredMode = Schema.RequiredMode.REQUIRED, example = "芋艿")
-        private String name;
-
-        @Schema(description = "等级", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
-        private Integer level;
-
-        @Schema(description = "等级图标", example = "https://www.iocoder.cn/yudao.jpg")
-        private String icon;
-
-    }
-
 }

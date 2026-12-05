@@ -1,0 +1,53 @@
+name: yudao-order-demo
+
+x-build-proxy: &build-proxy
+  HTTP_PROXY: ${ORDER_DEMO_BUILD_PROXY:-}
+  HTTPS_PROXY: ${ORDER_DEMO_BUILD_PROXY:-}
+
+services:
+  mysql:
+    image: yudao-order-demo-mysql:local
+    build:
+      context: ../../sql/mysql
+      dockerfile_inline: |
+        FROM mysql:8.4
+        COPY ruoyi-vue-pro.sql /docker-entrypoint-initdb.d/01-foundation.sql
+        COPY quartz.sql /docker-entrypoint-initdb.d/02-quartz.sql
+        COPY pay-order.sql /docker-entrypoint-initdb.d/03-pay-order.sql
+        COPY pay-order-demo.sql /docker-entrypoint-initdb.d/04-pay-demo.sql
+    volumes: !override
+      - mysql-data:/var/lib/mysql
+
+  yudao-server:
+    image: yudao-order-demo-server:local
+    build:
+      context: ../..
+      dockerfile: script/docker-compose/Dockerfile.order-demo
+      args: *build-proxy
+    environment:
+      YUDAO_PAY_DEMO_ENABLED: "true"
+      YUDAO_CAPTCHA_ENABLE: "false"
+
+  web:
+    image: yudao-order-demo-admin:local
+    build:
+      context: ${ADMIN_SOURCE_DIR:-../../../yudao-ui-admin-vue3-fork}
+      dockerfile: Dockerfile.order-demo
+      args: *build-proxy
+      additional_contexts:
+        nginx-config: ./nginx
+    volumes: !reset []
+
+  customer:
+    image: yudao-order-demo-customer:local
+    build:
+      context: ${CUSTOMER_SOURCE_DIR:-../../../yudao-mall-uniapp-fork}
+      dockerfile: Dockerfile.order-demo
+      args: *build-proxy
+      additional_contexts:
+        nginx-config: ./nginx
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CUSTOMER_PORT:-8083}:80"
+    depends_on:
+      - yudao-server

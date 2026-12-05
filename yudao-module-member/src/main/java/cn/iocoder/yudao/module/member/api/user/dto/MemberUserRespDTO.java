@@ -59,16 +59,4 @@ public class MemberUserRespDTO {
      */
     private LocalDateTime createTime;
 
-    // ========== 其它信息 ==========
-
-    /**
-     * 会员级别编号
-     */
-    private Long levelId;
-
-    /**
-     * 积分
-     */
-    private Integer point;
-
 }

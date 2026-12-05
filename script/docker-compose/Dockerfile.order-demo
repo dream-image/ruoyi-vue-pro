@@ -1,0 +1,16 @@
+FROM maven:3.9.11-eclipse-temurin-17 AS build
+WORKDIR /src
+COPY . .
+RUN --mount=type=cache,id=yudao-order-maven,target=/root/.m2 \
+    if [ -n "$HTTPS_PROXY" ]; then \
+      proxy=${HTTPS_PROXY#*://}; \
+      host=${proxy%:*}; port=${proxy##*:}; \
+      export MAVEN_OPTS="$MAVEN_OPTS -Dhttps.proxyHost=$host -Dhttps.proxyPort=$port -Dhttp.proxyHost=$host -Dhttp.proxyPort=$port"; \
+    fi; \
+    mvn -B -ntp -T 4 -pl yudao-server -am -Dmaven.test.skip=true package
+
+FROM eclipse-temurin:17-jre
+WORKDIR /yudao-server
+COPY --from=build /src/yudao-server/target/yudao-server.jar app.jar
+EXPOSE 48080
+CMD ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]

@@ -25,4 +25,11 @@ public interface PayDemoOrderMapper extends BaseMapperX<PayDemoOrderDO> {
                 .eq(PayDemoOrderDO::getId, id).eq(PayDemoOrderDO::getPayStatus, wherePayed));
     }
 
+    default PageResult<PayDemoOrderDO> selectPage(PageParam pageParam, Long userId, Integer userType) {
+        return selectPage(pageParam, new LambdaQueryWrapperX<PayDemoOrderDO>()
+                .eq(PayDemoOrderDO::getUserId, userId)
+                .eq(PayDemoOrderDO::getUserType, userType)
+                .orderByDesc(PayDemoOrderDO::getId));
+    }
+
 }

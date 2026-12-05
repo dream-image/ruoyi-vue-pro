@@ -7,16 +7,11 @@ import cn.hutool.core.util.*;
 import cn.iocoder.yudao.framework.common.biz.system.oauth2.OAuth2TokenCommonApi;
 import cn.iocoder.yudao.framework.common.enums.CommonStatusEnum;
 import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
-import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserPageReqVO;
-import cn.iocoder.yudao.module.member.controller.admin.user.vo.MemberUserUpdateReqVO;
 import cn.iocoder.yudao.module.member.controller.app.user.vo.*;
 import cn.iocoder.yudao.module.member.convert.auth.AuthConvert;
-import cn.iocoder.yudao.module.member.convert.user.MemberUserConvert;
 import cn.iocoder.yudao.module.member.dal.dataobject.user.MemberUserDO;
 import cn.iocoder.yudao.module.member.dal.mysql.user.MemberUserMapper;
-import cn.iocoder.yudao.module.member.mq.producer.user.MemberUserProducer;
 import cn.iocoder.yudao.module.system.api.sms.SmsCodeApi;
 import cn.iocoder.yudao.module.system.api.sms.dto.code.SmsCodeUseReqDTO;
 import cn.iocoder.yudao.module.system.api.social.SocialClientApi;
@@ -27,8 +22,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
@@ -62,9 +55,6 @@ public class MemberUserServiceImpl implements MemberUserService {
 
     @Resource
     private PasswordEncoder passwordEncoder;
-
-    @Resource
-    private MemberUserProducer memberUserProducer;
 
     @Override
     public MemberUserDO getUserByMobile(String mobile) {
@@ -111,8 +101,6 @@ public class MemberUserServiceImpl implements MemberUserService {
         }
         memberUserMapper.insert(user);
 
-        // 发送 MQ 消息：用户创建
-        sendUserCreateMessageAfterCommit(user.getId());
         return user;
     }
 
@@ -133,19 +121,7 @@ public class MemberUserServiceImpl implements MemberUserService {
         }
         memberUserMapper.insert(user);
 
-        sendUserCreateMessageAfterCommit(user.getId());
         return user;
-    }
-
-    private void sendUserCreateMessageAfterCommit(Long userId) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-
-            @Override
-            public void afterCommit() {
-                memberUserProducer.sendUserCreateMessage(userId);
-            }
-
-        });
     }
 
     @Override
@@ -264,26 +240,6 @@ public class MemberUserServiceImpl implements MemberUserService {
         return passwordEncoder.encode(password);
     }
 
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void updateUser(MemberUserUpdateReqVO updateReqVO) {
-        // 校验存在
-        validateUserExists(updateReqVO.getId());
-        // 校验手机唯一
-        validateMobileUnique(updateReqVO.getId(), updateReqVO.getMobile());
-        // 校验邮箱唯一
-        validateEmailUnique(updateReqVO.getId(), updateReqVO.getEmail());
-
-        // 更新
-        MemberUserDO updateObj = MemberUserConvert.INSTANCE.convert(updateReqVO);
-        memberUserMapper.updateById(updateObj);
-
-        // 如果是禁用用户，则删除其 Token 信息
-        if (CommonStatusEnum.isDisable(updateObj.getStatus())) {
-            oauth2TokenApi.removeAccessToken(updateObj.getId(), UserTypeEnum.MEMBER.getValue());
-        }
-    }
-
     @VisibleForTesting
     MemberUserDO validateUserExists(Long id) {
         if (id == null) {
@@ -330,46 +286,6 @@ public class MemberUserServiceImpl implements MemberUserService {
         if (!user.getId().equals(id)) {
             throw exception(USER_EMAIL_USED, email);
         }
-    }
-
-    @Override
-    public PageResult<MemberUserDO> getUserPage(MemberUserPageReqVO pageReqVO) {
-        return memberUserMapper.selectPage(pageReqVO);
-    }
-
-    @Override
-    public void updateUserLevel(Long id, Long levelId, Integer experience) {
-        // 0 代表无等级：防止UpdateById时，会被过滤掉的问题
-        levelId = ObjectUtil.defaultIfNull(levelId, 0L);
-        memberUserMapper.updateById(new MemberUserDO()
-                .setId(id)
-                .setLevelId(levelId).setExperience(experience)
-        );
-    }
-
-    @Override
-    public Long getUserCountByGroupId(Long groupId) {
-        return memberUserMapper.selectCountByGroupId(groupId);
-    }
-
-    @Override
-    public Long getUserCountByLevelId(Long levelId) {
-        return memberUserMapper.selectCountByLevelId(levelId);
-    }
-
-    @Override
-    public Long getUserCountByTagId(Long tagId) {
-        return memberUserMapper.selectCountByTagId(tagId);
-    }
-
-    @Override
-    public boolean updateUserPoint(Long id, Integer point) {
-        if (point > 0) {
-            memberUserMapper.updatePointIncr(id, point);
-        } else if (point < 0) {
-            return memberUserMapper.updatePointDecr(id, point) > 0;
-        }
-        return true;
     }
 
 }
